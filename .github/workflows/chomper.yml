@@ -1,0 +1,39 @@
+# Draws a chomping circle eating this account's contribution graph and saves
+# it to the "output" branch of this repository. Our own script, chomper/chomper.py,
+# does the drawing with nothing but Python's standard library.
+name: Contribution chomper
+
+on:
+  schedule:
+    - cron: "0 3 * * *" # once a day
+  workflow_dispatch:
+  push:
+    paths:
+      - chomper/**
+      - .github/workflows/chomper.yml
+
+permissions:
+  contents: write
+
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Draw it
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHOMPER_TZ: America/Argentina/Buenos_Aires
+        run: python3 chomper/chomper.py --user "${{ github.repository_owner }}" --out dist
+
+      - name: Save it to the output branch
+        run: |
+          cd dist
+          git init -q -b output
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add chomper.svg chomper-dark.svg
+          git commit -q -m "Update contribution chomper"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" output
